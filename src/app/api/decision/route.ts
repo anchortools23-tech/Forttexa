@@ -34,8 +34,11 @@ import { decisionRequestSchema } from "@/lib/validation/schemas";
 export async function POST(request: NextRequest) {
   const startedAtMs = Date.now();
   const context = getRequestLogContext(request, "/api/decision");
-  let requestBody: unknown;
-  let requestBodyTooLarge = false;
+
+  const bodyResult = await readJsonBody(request);
+  const requestBody = bodyResult.ok ? bodyResult.data : undefined;
+  const requestBodyTooLarge = !bodyResult.ok;
+
   const respond: typeof jsonWithRequestContext = (incoming, input) =>
     jsonWithRequestContext(incoming, {
       noStore: true,
@@ -45,9 +48,7 @@ export async function POST(request: NextRequest) {
       requestBodyTooLarge,
     });
 
-  const bodyResult = await readJsonBody(request);
   if (!bodyResult.ok) {
-    requestBodyTooLarge = true;
     logWarn("Decision route payload too large", context);
     return respond(request, {
       route: "/api/decision",
@@ -61,7 +62,6 @@ export async function POST(request: NextRequest) {
   }
 
   const rawBody = bodyResult.data;
-  requestBody = rawBody;
 
   const rawDestination =
     typeof rawBody === "object" && rawBody !== null
